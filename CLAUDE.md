@@ -609,6 +609,11 @@ note and the loading box use `text-box: trim-both cap alphabetic` with an even
 whose leading and descender room otherwise make the top and bottom look deeper
 than the sides. It sits in `@supports`; without it the plain `12px 16px` stands.
 
+On a touch screen (`pointer: coarse`) each marker's `::after` lays an
+invisible 32x28px tap target centred on it, so the text doesn't move. It stays
+one line tall on purpose: a taller box would swallow taps meant to select the
+verse on the line above or below.
+
 Only a marker immediately followed by *another* marker gets trailing space
 (`.note-ref-abutting`). The renderer decides that by looking at the character
 after the match, because CSS sibling selectors can't see the text node that

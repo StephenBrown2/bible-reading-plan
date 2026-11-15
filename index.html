@@ -246,6 +246,17 @@ try{ applyTheme(JSON.parse(localStorage.getItem("bible-plan-theme"))); }catch(e)
     text-transform:none; cursor:pointer; -webkit-user-select:none; user-select:none;
   }
   .passage-text .note-ref-abutting{ margin-right:.35em; }
+  /* A marker is a superscript letter, far too small for a thumb. On touch
+     screens an invisible box centred on it takes the tap instead, without
+     moving any text. It is kept to one line's height so it doesn't steal taps
+     meant to select the verse on the line above or below. */
+  @media (pointer: coarse){
+    .passage-text .note-ref{ position:relative; }
+    .passage-text .note-ref::after{
+      content:""; position:absolute; left:50%; top:50%;
+      width:32px; height:28px; transform:translate(-50%, -50%);
+    }
+  }
   .passage-text .note-ref:hover{ text-decoration:underline; }
   /* Cross-references read as quieter than notes on the text itself. Either kind
      can be switched off from the panel heading. */
