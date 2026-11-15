@@ -185,9 +185,51 @@ try{ applyTheme(JSON.parse(localStorage.getItem("bible-plan-theme"))); }catch(e)
   .catchup-list .cu-row{ cursor:pointer; }
   .catchup-list .cu-row:hover{ color:var(--ribbon); }
   .catchup-list .cu-current{ font-weight:600; color:var(--ribbon); }
-  .catchup-nav{ margin-top:12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .catchup-nav span{ font-size:12px; color:var(--ink-soft); }
+  .catchup-nav{ margin-top:12px; display:flex; flex-direction:column; gap:10px; }
+  .catchup-nav-step{
+    display:grid; grid-template-columns:minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+    align-items:center; gap:8px;
+  }
+  .catchup-nav-step #catchupPrev{ justify-self:start; }
+  .catchup-nav-step #catchupPosition{ text-align:center; font-size:12px; color:var(--ink-soft); }
+  .catchup-nav-step #catchupNext{ justify-self:end; }
+  .catchup-nav-actions{
+    display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;
+  }
   .catchup-nav button[disabled]{ opacity:.4; cursor:default; }
+  .btn-primary{
+    background:var(--ribbon); border-color:var(--ribbon); color:var(--card);
+  }
+  .btn-primary:hover{
+    background:var(--ribbon); border-color:var(--ribbon); color:var(--card); opacity:.88;
+  }
+  dialog.modal{
+    width:min(440px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow-y:auto;
+    margin:auto; padding:22px 24px 20px; border:1px solid var(--line); border-radius:3px;
+    background:var(--card); color:var(--ink); font-family:inherit;
+    box-shadow:0 12px 36px light-dark(rgba(36,32,25,.24), rgba(0,0,0,.65));
+  }
+  dialog.modal::backdrop{ background:light-dark(rgba(36,32,25,.38), rgba(0,0,0,.62)); }
+  .modal-title{ font-size:19px; font-weight:600; margin:0 0 10px; line-height:1.25; }
+  .modal-body{ font-size:14px; line-height:1.6; color:var(--ink); margin:0 0 14px; }
+  .modal-body b{ font-weight:600; }
+  .modal-callout{
+    margin:0 0 16px; padding:11px 14px; border:1px solid var(--ribbon-dim); border-radius:2px;
+    background:var(--tint); font-size:13px; line-height:1.55; color:var(--ink);
+  }
+  .modal-callout strong{
+    display:block; font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--ribbon); margin-bottom:4px;
+  }
+  .modal-link{
+    margin:0 0 16px; padding:10px 12px; border:1px solid var(--line); border-radius:3px;
+    background:var(--paper); font-size:12px; line-height:1.55; color:var(--slate);
+    overflow-wrap:anywhere; cursor:pointer;
+  }
+  .modal-link:hover{ color:var(--ink); }
+  .modal-actions{
+    display:flex; justify-content:flex-end; align-items:center; gap:10px; flex-wrap:wrap;
+  }
   .panel .row input[type=number]{
     width:64px; font-family:inherit; font-size:14px; padding:8px 10px; border:1px solid var(--line);
     border-radius:4px; background:var(--paper); color:var(--ink);
@@ -329,10 +371,15 @@ try{ applyTheme(JSON.parse(localStorage.getItem("bible-plan-theme"))); }catch(e)
     <div class="catchup-list" id="catchupList"></div>
     <div class="catchup-more" id="catchupMore" style="display:none"></div>
     <div class="catchup-nav">
-      <button id="catchupPrev">Previous</button>
-      <span id="catchupPosition"></span>
-      <button id="catchupNext">Next</button>
-      <button id="catchupSkip">Skip to today</button>
+      <div class="catchup-nav-step">
+        <button id="catchupPrev" type="button">Previous</button>
+        <span id="catchupPosition"></span>
+        <button id="catchupNext" type="button">Next</button>
+      </div>
+      <div class="catchup-nav-actions">
+        <button id="catchupSkip" type="button">Skip to today</button>
+        <button id="catchupShift" type="button">Catch me up</button>
+      </div>
     </div>
   </div>
   <div id="root" class="loading">Opening to today's page…</div>
@@ -414,9 +461,9 @@ try{ applyTheme(JSON.parse(localStorage.getItem("bible-plan-theme"))); }catch(e)
       <button id="applySeedBtn">Apply</button>
     </div>
     <div class="hint">
-      Seed, max minutes and wpm together determine the exact daily pacing: match
-      all three, and the start date for a brand-new plan, to stay in step with
-      someone else.
+      Seed, max minutes, wpm and start date together determine the schedule.
+      Changing the start date only updates this device — share the updated link
+      below so anyone reading with you can resync.
     </div>
   </div>
 
@@ -429,6 +476,42 @@ try{ applyTheme(JSON.parse(localStorage.getItem("bible-plan-theme"))); }catch(e)
     <div class="hint">Hands anyone who opens it this exact plan, on this exact schedule.</div>
   </footer>
 </div>
+
+<dialog class="modal" id="catchupDialog" aria-labelledby="catchupDialogTitle">
+  <div id="catchupStepConfirm">
+    <h2 class="modal-title" id="catchupDialogTitle">Falling a bit behind?</h2>
+    <p class="modal-body" id="catchupDialogSummary"></p>
+    <div class="modal-callout">
+      <strong>Reading with someone?</strong>
+      This only changes the schedule on this device. To stay on the same day,
+      share the updated link with anyone reading along.
+    </div>
+    <div class="modal-actions">
+      <button id="catchupCancelBtn" type="button">Cancel</button>
+      <button id="catchupConfirmBtn" class="btn-primary" type="button">Shift dates forward</button>
+    </div>
+  </div>
+  <div id="catchupStepShare" hidden>
+    <h2 class="modal-title">Schedule shifted forward</h2>
+    <p class="modal-body" id="catchupShareSummary"></p>
+    <div class="modal-link" id="catchupShareLink" role="button" tabindex="0" title="Click to copy"></div>
+    <div class="modal-actions">
+      <button id="catchupShareNativeBtn" type="button" hidden>Share…</button>
+      <button id="catchupCopyBtn" class="btn-primary" type="button">Copy updated link</button>
+      <button id="catchupDoneBtn" type="button">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="modal" id="mismatchDialog" aria-labelledby="mismatchDialogTitle">
+  <h2 class="modal-title" id="mismatchDialogTitle">Different start date in link</h2>
+  <p class="modal-body" id="mismatchDialogSummary"></p>
+  <p class="modal-body" id="mismatchDialogImpact"></p>
+  <div class="modal-actions">
+    <button id="mismatchKeepBtn" type="button"></button>
+    <button id="mismatchSwitchBtn" class="btn-primary" type="button"></button>
+  </div>
+</dialog>
 
 <script>
 // Every read and write is guarded: private browsing and a full quota both throw,
@@ -660,6 +743,9 @@ function addDays(key, n){
   const d = dateFromKey(key);
   d.setDate(d.getDate() + n);
   return localDateKey(d);
+}
+function formatShortDate(key){
+  return dateFromKey(key).toLocaleDateString(undefined, { month:"short", day:"numeric", year:"numeric" });
 }
 function wordCount(text){ return text.trim().split(/\s+/).filter(Boolean).length; }
 
@@ -1442,11 +1528,64 @@ function renderCatchUp(){
   const last = PENDING.length - 1;
   document.getElementById("catchupPosition").textContent =
     PENDING_INDEX === last
-      ? "Caught up: this is today's reading"
-      : `Day ${PENDING_INDEX + 1} of ${PENDING.length}, ${last - PENDING_INDEX} still to read`;
+      ? "Caught up"
+      : `Day ${PENDING_INDEX + 1} of ${PENDING.length}`;
   document.getElementById("catchupPrev").disabled = PENDING_INDEX === 0;
   document.getElementById("catchupNext").disabled = PENDING_INDEX === last;
   document.getElementById("catchupSkip").disabled = PENDING_INDEX === last;
+  document.getElementById("catchupShift").disabled = PENDING_INDEX === last;
+}
+
+function readingLabel(result){
+  const ref = referenceRange(result);
+  return `${ref.book}, ${ref.label}`;
+}
+
+async function readingAtDayIndex(dayIndex){
+  let cursor = { orderIndex: 0, chapterPointer: 1, versePointer: 1 };
+  let start = cursor, result = null;
+  for (let d = 0; d <= dayIndex && cursor.orderIndex < ORDER.length; d++){
+    result = await generateReading(cursor, false);
+    start = cursor;
+    cursor = { orderIndex: result.nextOrderIndex, chapterPointer: result.nextChapter, versePointer: result.nextVerse };
+  }
+  return { todayStart: start, cursor, result };
+}
+
+// Shift an active track's startDate while preserving the reader's personal
+// reading progress: lastGeneratedDate moves by the same calendar delta so the
+// completed day count and cursor stay intact. When shifting forward places
+// their progress at or past today on the new calendar, replay cleanly to today
+// so todayStart and cursor agree; a future startDate resets to day 0.
+async function reanchorState(state, newStartDate, today){
+  const oldStartDate = state.startDate;
+  const dayIndexToday = daysBetween(newStartDate, today);
+  state.startDate = newStartDate;
+  state.anchorExplicit = true;
+  if (dayIndexToday < 0){
+    state.lastGeneratedDate = null;
+    state.cursor = { orderIndex: 0, chapterPointer: 1, versePointer: 1 };
+    state.todayStart = null;
+    return;
+  }
+  if (!state.lastGeneratedDate){
+    state.todayStart = null;
+    return;
+  }
+  const lastIndex = oldStartDate ? daysBetween(oldStartDate, state.lastGeneratedDate) : -1;
+  if (lastIndex < 0){
+    state.lastGeneratedDate = null;
+    state.cursor = { orderIndex: 0, chapterPointer: 1, versePointer: 1 };
+    state.todayStart = null;
+  } else if (lastIndex < dayIndexToday){
+    state.lastGeneratedDate = addDays(newStartDate, lastIndex);
+    state.todayStart = null;
+  } else {
+    const pos = await readingAtDayIndex(dayIndexToday);
+    state.lastGeneratedDate = today;
+    state.todayStart = pos.todayStart;
+    state.cursor = pos.cursor;
+  }
 }
 
 function updateShareLink(state){
@@ -1477,37 +1616,47 @@ async function runPlan(resetFirst){
 
   let state = resetFirst ? defaultState() : loadState(ACTIVE_SEED, MAX_MINUTES, WORDS_PER_MINUTE);
   const today = localDateKey(new Date());
-  // An anchor the reader chose is locked in, so a startDate URL param can never
-  // retroactively shift a plan someone is already keeping. Two things are not
-  // that, and both have to give way or a shared link stops working:
+  // An anchor the reader chose is locked in, so a startDate URL param never
+  // silently shifts a plan someone is already keeping. Three cases handle the
+  // rest:
   //
   // Merely opening the app dates the track to today without anyone asking. A
-  // link carrying a different date then takes that track over, provided it has
-  // not been read past its first day, which is the difference between an anchor
-  // nobody chose and progress worth protecting.
+  // link carrying a different date silently takes that track over while it has
+  // not been read past its first day.
   //
-  // Editing the date in the settings panel re-anchors whatever is there, since
-  // the reader is asking for it directly.
+  // A link carrying a different startDate for an active track prompts before
+  // changing anything, so resyncing with a reading partner is one tap without
+  // letting an old bookmark silently rewrite progress.
   //
-  // Either way the result is saved here rather than left to commitThrough: a
-  // render that opens on a backlog commits nothing, so the date would be lost
-  // on the next reload.
+  // Editing the date in the settings panel re-anchors immediately while keeping
+  // the reader's personal progress intact.
   let anchorMoved = false;
-  if (!resetFirst && PENDING_START_DATE && state.startDate && !state.anchorExplicit &&
-      PENDING_START_DATE !== state.startDate && state.lastGeneratedDate === state.startDate){
-    state = defaultState();
-    anchorMoved = true;
-  }
-  if (state.startDate === null){
-    state.startDate = FORCED_START_DATE || PENDING_START_DATE || today;
-    state.anchorExplicit = !!(FORCED_START_DATE || PENDING_START_DATE);
-  } else if (FORCED_START_DATE){
-    state.startDate = FORCED_START_DATE;
-    state.anchorExplicit = true;
-  }
-  if (FORCED_START_DATE || anchorMoved) saveState(ACTIVE_SEED, MAX_MINUTES, WORDS_PER_MINUTE, state);
+  let mismatchStartDate = null;
+  const incomingStartDate = PENDING_START_DATE;
+  const forcedStartDate = FORCED_START_DATE;
   FORCED_START_DATE = null;
   PENDING_START_DATE = null;
+
+  if (!resetFirst && incomingStartDate && state.startDate && incomingStartDate !== state.startDate){
+    if (!state.anchorExplicit && state.lastGeneratedDate === state.startDate){
+      state = defaultState();
+      anchorMoved = true;
+    } else if (!forcedStartDate){
+      mismatchStartDate = incomingStartDate;
+    }
+  }
+  if (state.startDate === null){
+    state.startDate = forcedStartDate || incomingStartDate || today;
+    state.anchorExplicit = !!(forcedStartDate || incomingStartDate);
+  } else if (forcedStartDate){
+    if (forcedStartDate !== state.startDate){
+      await reanchorState(state, forcedStartDate, today);
+      anchorMoved = true;
+    } else {
+      state.anchorExplicit = true;
+    }
+  }
+  if (forcedStartDate || anchorMoved) saveState(ACTIVE_SEED, MAX_MINUTES, WORDS_PER_MINUTE, state);
   document.getElementById("startDateInput").value = state.startDate;
 
   // A track saved before pacing was pinned to the WEB holds a cursor paced by
@@ -1551,8 +1700,16 @@ async function runPlan(resetFirst){
   for (const entry of PENDING){
     BROWSE_READINGS.set(daysBetween(state.startDate, entry.date), entry);
   }
+  // Snapshot before showPendingDay(0) potentially auto-commits today, so
+  // accepting a mismatched link re-anchors from the reader's pre-visit state.
+  const preCommitState = mismatchStartDate ? {
+    ...state,
+    cursor: { ...state.cursor },
+    todayStart: state.todayStart ? { ...state.todayStart } : null
+  } : null;
   PLAN_STATE = state;
   showPendingDay(0);
+  if (mismatchStartDate) await showMismatchDialog(mismatchStartDate, preCommitState);
 }
 
 // Which day of the backlog is on screen, and the backlog itself.
@@ -1735,6 +1892,153 @@ document.getElementById("catchupSkip").addEventListener("click", () => {
   for (let i = PENDING_INDEX; i < PENDING.length - 1; i++) commitThrough(i);
   showPendingDay(PENDING.length - 1);
 });
+
+let PENDING_CATCHUP = null;
+let PENDING_MISMATCH = null;
+
+function bindBackdropClose(dialog){
+  dialog.addEventListener("click", (e) => {
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom){
+      dialog.close();
+    }
+  });
+}
+bindBackdropClose(document.getElementById("catchupDialog"));
+bindBackdropClose(document.getElementById("mismatchDialog"));
+
+function openCatchupDialog(){
+  if (PENDING.length < 2 || PENDING_INDEX >= PENDING.length - 1) return;
+  const entry = PENDING[PENDING_INDEX];
+  const today = localDateKey(new Date());
+  const oldStartDate = PLAN_STATE.startDate;
+  const targetDayIndex = daysBetween(oldStartDate, entry.date);
+  const newStartDate = addDays(today, -targetDayIndex);
+  const shiftDays = daysBetween(oldStartDate, newStartDate);
+  const label = readingLabel(entry.result);
+
+  PENDING_CATCHUP = { entry, targetDayIndex, oldStartDate, newStartDate, shiftDays, label };
+  document.getElementById("catchupStepConfirm").hidden = false;
+  document.getElementById("catchupStepShare").hidden = true;
+  const completedNote = targetDayIndex > 0 ? " Your last completed reading becomes yesterday." : "";
+  document.getElementById("catchupDialogSummary").innerHTML =
+    `Shift your start date forward by <b>${shiftDays} day${shiftDays === 1 ? "" : "s"}</b> ` +
+    `(<b>${escapeHtml(formatShortDate(oldStartDate))}</b> &rarr; <b>${escapeHtml(formatShortDate(newStartDate))}</b>). ` +
+    `No readings are skipped — <b>${escapeHtml(label)}</b> becomes today's reading.${completedNote}`;
+
+  const dialog = document.getElementById("catchupDialog");
+  if (!dialog.open) dialog.showModal();
+}
+
+async function showMismatchDialog(incomingStartDate, savedState){
+  const today = localDateKey(new Date());
+  const oldStartDate = savedState.startDate;
+  const newDayIndex = daysBetween(incomingStartDate, today);
+  const lastIndex = savedState.lastGeneratedDate ? daysBetween(oldStartDate, savedState.lastGeneratedDate) : -1;
+  const incomingPos = newDayIndex >= 0 ? await readingAtDayIndex(newDayIndex) : null;
+  const incomingReading = incomingPos && incomingPos.result ? readingLabel(incomingPos.result) : null;
+
+  const summaryEl = document.getElementById("mismatchDialogSummary");
+  const impactEl = document.getElementById("mismatchDialogImpact");
+  summaryEl.innerHTML = incomingReading
+    ? `This link starts on <b>${escapeHtml(formatShortDate(incomingStartDate))}</b> ` +
+      `(today's reading: <b>${escapeHtml(incomingReading)}</b>). ` +
+      `Your saved plan starts <b>${escapeHtml(formatShortDate(oldStartDate))}</b>.`
+    : `This link starts on <b>${escapeHtml(formatShortDate(incomingStartDate))}</b>. ` +
+      `Your saved plan starts <b>${escapeHtml(formatShortDate(oldStartDate))}</b>.`;
+
+  if (newDayIndex < 0){
+    impactEl.innerHTML =
+      `That start date is in the future. Switching resets this plan to begin on <b>${escapeHtml(formatShortDate(incomingStartDate))}</b>.`;
+  } else {
+    const newMissing = newDayIndex - lastIndex;
+    if (newMissing === 1){
+      impactEl.innerHTML =
+        `Switching keeps your reading place and makes <b>${escapeHtml(incomingReading)}</b> today's reading.`;
+    } else if (newMissing > 1){
+      const behind = newMissing - 1;
+      impactEl.innerHTML =
+        `Switching keeps your reading place — you'll have <b>${behind} missed day${behind === 1 ? "" : "s"}</b> left before today's reading.`;
+    } else {
+      impactEl.innerHTML =
+        `You've already read through or past that day — switching aligns today with <b>${escapeHtml(incomingReading)}</b>.`;
+    }
+  }
+
+  document.getElementById("mismatchKeepBtn").textContent = `Keep ${formatShortDate(oldStartDate)}`;
+  document.getElementById("mismatchSwitchBtn").textContent = `Switch to ${formatShortDate(incomingStartDate)}`;
+
+  PENDING_MISMATCH = { incomingStartDate, savedState };
+  const dialog = document.getElementById("mismatchDialog");
+  if (!dialog.open) dialog.showModal();
+}
+
+document.getElementById("catchupShift").addEventListener("click", openCatchupDialog);
+document.getElementById("catchupCancelBtn").addEventListener("click", () => {
+  PENDING_CATCHUP = null;
+  document.getElementById("catchupDialog").close();
+});
+document.getElementById("catchupDoneBtn").addEventListener("click", () => {
+  document.getElementById("catchupDialog").close();
+});
+document.getElementById("catchupConfirmBtn").addEventListener("click", async () => {
+  if (!PENDING_CATCHUP) return;
+  const { entry, targetDayIndex, newStartDate, label } = PENDING_CATCHUP;
+  const today = localDateKey(new Date());
+  PLAN_STATE.startDate = newStartDate;
+  PLAN_STATE.anchorExplicit = true;
+  PLAN_STATE.cursor = { ...entry.cursor };
+  PLAN_STATE.lastGeneratedDate = targetDayIndex > 0 ? addDays(today, -1) : null;
+  PLAN_STATE.todayStart = null;
+  saveState(ACTIVE_SEED, MAX_MINUTES, WORDS_PER_MINUTE, PLAN_STATE);
+  PENDING_CATCHUP = null;
+  await runPlan(false);
+
+  const shareUrl = document.getElementById("shareLink").textContent;
+  document.getElementById("catchupShareSummary").innerHTML =
+    `<b>${escapeHtml(label)}</b> is now today's reading (start date: <b>${escapeHtml(formatShortDate(newStartDate))}</b>). ` +
+    `Share this updated link so anyone reading with you can resync:`;
+  document.getElementById("catchupShareLink").textContent = shareUrl;
+  document.getElementById("catchupCopyBtn").textContent = "Copy updated link";
+  document.getElementById("catchupShareNativeBtn").hidden = typeof navigator.share !== "function";
+  document.getElementById("catchupStepConfirm").hidden = true;
+  document.getElementById("catchupStepShare").hidden = false;
+});
+document.getElementById("catchupCopyBtn").addEventListener("click", () =>
+  copyLinkElement(document.getElementById("catchupShareLink"), document.getElementById("catchupCopyBtn"), "Copy updated link"));
+document.getElementById("catchupShareLink").addEventListener("click", () =>
+  copyLinkElement(document.getElementById("catchupShareLink"), document.getElementById("catchupCopyBtn"), "Copy updated link"));
+document.getElementById("catchupShareLink").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " "){
+    e.preventDefault();
+    copyLinkElement(document.getElementById("catchupShareLink"), document.getElementById("catchupCopyBtn"), "Copy updated link");
+  }
+});
+document.getElementById("catchupShareNativeBtn").addEventListener("click", async () => {
+  if (typeof navigator.share !== "function") return;
+  try{
+    await navigator.share({
+      title: "Daily Reading",
+      text: "I shifted our Bible reading plan forward to catch up — open this link to resync:",
+      url: document.getElementById("catchupShareLink").textContent
+    });
+  }catch(e){ /* user cancelled or share unavailable */ }
+});
+document.getElementById("mismatchKeepBtn").addEventListener("click", () => {
+  PENDING_MISMATCH = null;
+  document.getElementById("mismatchDialog").close();
+});
+document.getElementById("mismatchSwitchBtn").addEventListener("click", async () => {
+  if (!PENDING_MISMATCH) return;
+  const { incomingStartDate, savedState } = PENDING_MISMATCH;
+  PENDING_MISMATCH = null;
+  document.getElementById("mismatchDialog").close();
+  const today = localDateKey(new Date());
+  await reanchorState(savedState, incomingStartDate, today);
+  saveState(ACTIVE_SEED, MAX_MINUTES, WORDS_PER_MINUTE, savedState);
+  await runPlan(false);
+});
 document.getElementById("catchupList").addEventListener("click", (e) => {
   const row = e.target.closest(".cu-row");
   if (!row) return;
@@ -1846,12 +2150,10 @@ for (const kind in NOTE_KINDS){
   });
 }
 
-// Copy the share link, and say so on the button. Where the Clipboard API is
-// unavailable or refused (insecure context, permission denied), select the text
-// so it can still be copied by hand.
-async function copyShareLink(){
-  const el = document.getElementById("shareLink");
-  const btn = document.getElementById("copyLinkBtn");
+// Copy a link element's text, and say so on its button. Where the Clipboard API
+// is unavailable or refused (insecure context, permission denied), select the
+// text so it can still be copied by hand.
+async function copyLinkElement(el, btn, defaultLabel){
   let label = "Copied";
   try{
     await navigator.clipboard.writeText(el.textContent);
@@ -1864,8 +2166,11 @@ async function copyShareLink(){
     label = "Select and copy";
   }
   btn.textContent = label;
-  clearTimeout(copyShareLink.reset);
-  copyShareLink.reset = setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+  clearTimeout(btn._copyReset);
+  btn._copyReset = setTimeout(() => { btn.textContent = defaultLabel; }, 2000);
+}
+function copyShareLink(){
+  return copyLinkElement(document.getElementById("shareLink"), document.getElementById("copyLinkBtn"), "Copy");
 }
 document.getElementById("copyLinkBtn").addEventListener("click", copyShareLink);
 document.getElementById("shareLink").addEventListener("click", copyShareLink);
@@ -1894,6 +2199,8 @@ document.getElementById("versionInput").addEventListener("change", async (e) => 
 });
 
 document.getElementById("applySeedBtn").addEventListener("click", async () => {
+  const prevSeed = ACTIVE_SEED, prevTime = MAX_MINUTES, prevWpm = WORDS_PER_MINUTE;
+  const prevStartDate = PLAN_STATE ? PLAN_STATE.startDate : null;
   const newSeed = document.getElementById("seedInput").value.trim() || generateSeed();
   let newTime = parseInt(document.getElementById("timeInput").value, 10); if (!newTime || newTime < 1) newTime = 5;
   let newWpm = parseInt(document.getElementById("wpmInput").value, 10); if (!newWpm || newWpm < 50) newWpm = 180;
@@ -1901,11 +2208,15 @@ document.getElementById("applySeedBtn").addEventListener("click", async () => {
   TARGET_MAX_WORDS = MAX_MINUTES * WORDS_PER_MINUTE;
   setActiveSeed(ACTIVE_SEED);
   setActiveSettings(MAX_MINUTES, WORDS_PER_MINUTE, REQUESTED_VERSION);
-  document.getElementById("confirmMsg").textContent = `Applied seed "${ACTIVE_SEED}" (${MAX_MINUTES} min, ${WORDS_PER_MINUTE} wpm).`;
   // An explicit edit here re-anchors the track, unlike a startDate URL param.
   const dateVal = document.getElementById("startDateInput").value;
   FORCED_START_DATE = (dateVal && DATE_RE.test(dateVal)) ? dateVal : null;
+  const sameTrack = newSeed === prevSeed && newTime === prevTime && newWpm === prevWpm;
+  const dateChanged = !!(FORCED_START_DATE && prevStartDate && FORCED_START_DATE !== prevStartDate);
   await runPlan(false);
+  document.getElementById("confirmMsg").textContent = (sameTrack && dateChanged)
+    ? `Start date shifted to ${formatShortDate(PLAN_STATE.startDate)}. Share the updated link below to resync with anyone reading along.`
+    : `Applied seed "${ACTIVE_SEED}" (${MAX_MINUTES} min, ${WORDS_PER_MINUTE} wpm).`;
 });
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

@@ -111,19 +111,29 @@ Progress is not "advance once per app-open." It's anchored to a `startDate`
   any of the three starts a fresh, separately-tracked plan.
 - `startDate` is locked in the first time a given combination is used, and
   `state.anchorExplicit` records whether a person chose it. A `startDate` URL
-  param can never retroactively shift a plan someone is keeping, or opening a
-  shared link would silently re-date their own reading. Two cases are not that,
-  and both give way, or a shared link stops working at all:
+  param never *silently* shifts a plan someone is keeping, or opening an old
+  bookmark would rewrite their reading without warning. Three cases handle the
+  rest:
   - **Merely opening the app** dates a track to today without anyone asking, so
-    `anchorExplicit` stays false. A link carrying a different date takes that
-    track over and rebuilds from its anchor, but only while
+    `anchorExplicit` stays false. A link carrying a different date silently
+    takes that track over and rebuilds from its anchor, but only while
     `lastGeneratedDate === startDate`, which is the line between a date nobody
     chose and progress worth protecting. Without this the app's whole point
     fails: open the page once, and every link for that seed is ignored
     thereafter, because the page has already dated the track to today and
     rewritten its own address bar to match.
-  - **Editing the date in the settings panel** re-anchors whatever is there,
-    since the reader is asking for it directly, and it sets `anchorExplicit`.
+  - **Opening a link with a different `startDate` on an active track** opens
+    `#mismatchDialog` after rendering the saved plan, showing both start dates
+    and the incoming schedule's today reading so a reader can resync with a
+    partner in one click or keep their own schedule. Accepting re-anchors via
+    `reanchorState()` from a pre-commit snapshot captured before
+    `showPendingDay(0)` runs, preserving the reader's personal reading place
+    (shifting `lastGeneratedDate` by the same delta while keeping `cursor`, or
+    replaying cleanly to today if their progress already meets or passes today
+    on the new calendar).
+  - **Editing the date in the settings panel** re-anchors whatever is there via
+    `reanchorState()`, since the reader is asking for it directly, and sets
+    `anchorExplicit`.
 
   Either result is saved in `runPlan()` rather than left to `commitThrough()`,
   which commits nothing when the render opens on a backlog, so the date would
@@ -140,6 +150,17 @@ the rest, which is why `lastGeneratedDate` advances one day at a time instead of
 jumping to today. Today's entry commits as soon as it is reached, so a visitor
 with nothing owed behaves exactly as before. "Skip to today" and clicking ahead
 in the list commit everything jumped over; stepping back only re-reads.
+
+The catching-up panel (`#catchupPanel`) keeps navigation on two explicit rows:
+`Previous`, centered `Day N of M` (or `Caught up`), and `Next` on the first row,
+and `Skip to today` (left) plus `Catch me up` (right) on the second row. Unlike
+"Skip to today", **Catch me up** keeps the reader's place in Scripture and
+shifts `startDate` forward so the currently selected backlog reading becomes
+today (and the last completed reading becomes yesterday). It uses a two-step
+native `<dialog>` (`#catchupDialog`): step 1 confirms the shift and calls out
+that changing `startDate` only updates this device, and step 2 hands over the
+updated shareable link immediately with one-click copy (and Web Share API where
+available) so a reading partner can resync via the mismatch prompt.
 
 ### The reading-order panel
 83 entries in a horizontally scrolled grid of 12 rows. Columns are uniform and
@@ -294,9 +315,9 @@ up front.
 - `seed`: shuffle seed (any string); generated if absent, see below
 - `time`: max minutes per reading, default 5
 - `wpm`: reading speed, default 180
-- `startDate`: day-0 anchor, `YYYY-MM-DD`. Seeds a new track, and takes over
-  one the app dated by itself that has not been read past its first day; it
-  never moves an anchor a person chose
+- `startDate`: day-0 anchor, `YYYY-MM-DD`. Seeds a new track, silently takes
+  over one the app dated by itself that has not been read past its first day,
+  and prompts before switching an active track whose saved `startDate` differs
 - `version`: optional translation code, picks the edition the passage text is
   fetched in; `TEXT_TRANSLATIONS` is the list of codes that can be honored,
   anything outside it leaves the text at WEB. The text panel's label names the
