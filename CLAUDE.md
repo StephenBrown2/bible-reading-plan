@@ -311,7 +311,9 @@ pins both `theme-color` metas, which otherwise follow the system through their
 `media` queries. `scripts/check-verse-selection.cjs` evaluates the *last*
 `<script>` for that reason. The manifest's `theme_color` and
 `background_color` stay light: a manifest has no dark variant that browsers
-honour.
+honour. Firefox for Android ignores the `theme-color` meta entirely: its bars
+follow Firefox's own theme setting (or, for an installed app, the manifest),
+so light bars over a dark page there are not a bug the page can fix.
 
 ### Persistence
 `localStorage` through two helpers, `load(key, fallback)` and `save(key, value)`,
